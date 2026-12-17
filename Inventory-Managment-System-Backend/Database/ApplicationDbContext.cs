@@ -34,29 +34,16 @@ namespace Inventory_Managment_System_Backend.Database
             // Product configuration
             modelBuilder.Entity<Product>(entity =>
             {
-                entity.Property(p => p.ProductName)
-                    .IsRequired()
-                    .HasMaxLength(100);
+                entity.Property(p => p.ProductCode).IsRequired().HasMaxLength(30);
+                entity.Property(p => p.ProductName).IsRequired().HasMaxLength(100);
+                entity.Property(p => p.Description).HasMaxLength(250);
+                entity.Property(p => p.UnitPrice).HasPrecision(11, 2);
+                entity.HasIndex(p => p.ProductCode).IsUnique();
 
-                entity.Property(p => p.SKU)
-                    .IsRequired()
-                    .HasMaxLength(50);
-
-                entity.Property(p => p.Description)
-                    .HasMaxLength(500);
-
-                entity.Property(p => p.Price)
-                    .HasPrecision(18, 2);
-
-                // SKU must be unique
-                entity.HasIndex(p => p.SKU)
-                    .IsUnique();
-
-                // Product -> Category relationship
                 entity.HasOne(p => p.Category)
-                    .WithMany(c => c.Products)
-                    .HasForeignKey(p => p.CategoryId)
-                    .OnDelete(DeleteBehavior.Restrict);
+                      .WithMany(c => c.Products)
+                      .HasForeignKey(p => p.CategoryId)
+                      .OnDelete(DeleteBehavior.Restrict);
             });
 
         }

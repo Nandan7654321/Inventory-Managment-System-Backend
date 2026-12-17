@@ -3,6 +3,7 @@ using Inventory_Managment_System_Backend.DTO;
 using Inventory_Managment_System_Backend.Exceptions;
 using Inventory_Managment_System_Backend.Model;
 using Inventory_Managment_System_Backend.Repository.Interface;
+using Inventory_Managment_System_Backend.Service.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace Inventory_Managment_System_Backend.Service.Implementations
@@ -16,7 +17,7 @@ namespace Inventory_Managment_System_Backend.Service.Implementations
             _context = context;
         }
 
-        // 1. GET all (with optional search)
+        // 1. GET all (optional search), including how many products each category has
         public async Task<List<CategoryResponseDto>> GetAllAsync(string? search)
         {
             var query = _context.Categories.AsNoTracking();
@@ -27,18 +28,21 @@ namespace Inventory_Managment_System_Backend.Service.Implementations
                 query = query.Where(c => c.CategoryName.Contains(term));
             }
 
-            var categories = await query
+            var rows = await query
                 .OrderBy(c => c.CategoryName)
+                .Select(c => new { Category = c, ProductCount = c.Products.Count() })
                 .ToListAsync();
 
-            return categories.Select(ToDto).ToList();
+            return rows.Select(r => ToDto(r.Category, r.ProductCount)).ToList();
         }
 
         // 2. GET by id
         public async Task<CategoryResponseDto> GetByIdAsync(int id)
         {
             var category = await FindCategoryAsync(id);
-            return ToDto(category);
+            var productCount = await CountProductsAsync(id);
+
+            return ToDto(category, productCount);
         }
 
         // 3. POST
@@ -60,7 +64,7 @@ namespace Inventory_Managment_System_Backend.Service.Implementations
             _context.Categories.Add(category);
             await _context.SaveChangesAsync();
 
-            return ToDto(category);
+            return ToDto(category, 0);
         }
 
         // 4. PUT
@@ -77,31 +81,28 @@ namespace Inventory_Managment_System_Backend.Service.Implementations
 
             await _context.SaveChangesAsync();
 
-            return ToDto(category);
+            var productCount = await CountProductsAsync(id);
+
+            return ToDto(category, productCount);
         }
 
-        // 5. DELETE
+        // 5. DELETE (blocked while the category has products)
         public async Task DeleteAsync(int id)
         {
             var category = await FindCategoryAsync(id);
 
-            var hasProducts = await _context.Products
-                .AnyAsync(p => p.CategoryId == id);
+            var hasProducts = await _context.Products.AnyAsync(p => p.CategoryId == id);
 
             if (hasProducts)
             {
-                throw new AppException(
-                    "Cannot delete a category that has products.",
-                    409
-                );
+                throw new AppException("Cannot delete a category that has products.", 409);
             }
 
             _context.Categories.Remove(category);
-
             await _context.SaveChangesAsync();
         }
 
-        // ---------- small helpers used by the methods above ----------
+        // ---------- helpers ----------
 
         private async Task<Category> FindCategoryAsync(int id)
         {
@@ -114,6 +115,11 @@ namespace Inventory_Managment_System_Backend.Service.Implementations
             }
 
             return category;
+        }
+
+        private async Task<int> CountProductsAsync(int categoryId)
+        {
+            return await _context.Products.CountAsync(p => p.CategoryId == categoryId);
         }
 
         private async Task EnsureNameIsFreeAsync(string name, int ignoreId = 0)
@@ -155,13 +161,14 @@ namespace Inventory_Managment_System_Backend.Service.Implementations
             return (name, description);
         }
 
-        private static CategoryResponseDto ToDto(Category category)
+        private static CategoryResponseDto ToDto(Category category, int productCount)
         {
             return new CategoryResponseDto
             {
                 CategoryId = category.CategoryId,
                 CategoryName = category.CategoryName,
                 Description = category.Description,
+                ProductCount = productCount,
                 CreatedAt = category.CreatedAt,
                 UpdatedAt = category.UpdatedAt
             };
