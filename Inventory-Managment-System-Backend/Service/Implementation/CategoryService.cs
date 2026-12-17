@@ -85,7 +85,19 @@ namespace Inventory_Managment_System_Backend.Service.Implementations
         {
             var category = await FindCategoryAsync(id);
 
+            var hasProducts = await _context.Products
+                .AnyAsync(p => p.CategoryId == id);
+
+            if (hasProducts)
+            {
+                throw new AppException(
+                    "Cannot delete a category that has products.",
+                    409
+                );
+            }
+
             _context.Categories.Remove(category);
+
             await _context.SaveChangesAsync();
         }
 
