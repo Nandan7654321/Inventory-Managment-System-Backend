@@ -1,4 +1,6 @@
-﻿namespace Inventory_Managment_System_Backend.Model
+﻿using Inventory_Managment_System_Backend.Model.Inventory_Managment_System_Backend.Model;
+
+namespace Inventory_Managment_System_Backend.Model
 {
     public class Category
     {
@@ -12,6 +14,10 @@
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
 
+
+        //  navigation property for the related products
+
+        public ICollection<Product> Products { get; set; } = new List<Product>();
 
 
     }
